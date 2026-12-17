@@ -6,7 +6,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.join(__dirname, 'data');
+// Can be overridden with the DATA_DIR env var (e.g. DATA_DIR=/app/persist/data)
+// so it can live on the same Railway volume as the WhatsApp auth session.
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MEMORY_FILE = path.join(DATA_DIR, 'memory.json');
 
 // How many messages (combined user+bot) to keep per chat, and for how long.
