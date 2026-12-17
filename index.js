@@ -20,6 +20,12 @@ const memory = require('./memory');
 
 const AUTH_DIR = process.env.AUTH_DIR || 'auth_session';
 
+// Optional: if set, the bot links using a typed PAIRING CODE instead of a QR
+// scan. Put your WhatsApp number here with country code, digits only, no "+"
+// and no spaces (e.g. 923001234567 for Pakistan). Useful when scanning a QR
+// from a log viewer (e.g. on a phone) is awkward.
+const PAIRING_NUMBER = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/g, '');
+
 // Only reply in 1:1 chats by default (avoid spamming groups). Set to "true" to allow groups too.
 const REPLY_IN_GROUPS = (process.env.REPLY_IN_GROUPS || 'false').toLowerCase() === 'true';
 
@@ -46,10 +52,22 @@ async function startBot() {
 
   sock.ev.on('creds.update', saveCreds);
 
+  // Pairing-code flow: request a typed code instead of a QR scan, if configured.
+  if (PAIRING_NUMBER && !state.creds.registered) {
+    try {
+      // Small delay so the socket finishes its initial handshake first.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      const code = await sock.requestPairingCode(PAIRING_NUMBER);
+      console.log(`\n[whatsapp] Open WhatsApp > Linked devices > Link a device > "Link with phone number instead", then enter this code: ${code}\n`);
+    } catch (err) {
+      console.error('[whatsapp] Failed to request pairing code:', err.message);
+    }
+  }
+
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
 
-    if (qr) {
+    if (qr && !PAIRING_NUMBER) {
       console.log('\n[whatsapp] Scan this QR code with WhatsApp > Linked devices > Link a device:\n');
       qrcode.generate(qr, { small: true });
     }
